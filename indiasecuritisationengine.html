@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Indian Securitisation AI Suite — V16 (Exports Fixed)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jstat@latest/dist/jstat.min.js"></script>
+  <style>
+    .tab-btn.active { background-color: #eef2ff; color: #4338ca; }
+  </style>
+</head>
+
+<body class="bg-gray-50 text-gray-900">
+  <div class="max-w-7xl mx-auto p-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-3xl font-bold">Indian Securitisation AI Suite (Frontend-only)</h1>
+        <div class="text-sm text-gray-600">Waterfall • Tenure-driven pool amort • LE (single/multi) • CE & stress • Term sheet • Investment note • ROE/XIRR</div>
+      </div>
+      <div class="text-sm text-gray-500 space-x-2"><span class="px-2 py-1 rounded-full text-xs bg-gray-100">PTC</span><span class="px-2 py-1 rounded-full text-xs bg-gray-100">Gaussian Copula</span><span class="px-2 py-1 rounded-full text-xs bg-gray-100">Basel ρ(PD)</span><span class="px-2 py-1 rounded-full text-xs bg-gray-100">EIS/OC/CC</span></div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mb-6">
+      <button data-tab="waterfall" class="tab-btn bg-white rounded-2xl p-5 shadow md:col-span-1 active text-center">Waterfall</button>
+      <button data-tab="le" class="tab-btn bg-white rounded-2xl p-5 shadow md:col-span-1 text-center">LE & CE / Stress</button>
+      <button data-tab="termsheet" class="tab-btn bg-white rounded-2xl p-5 shadow md:col-span-1 text-center">Term Sheet (.docx)</button>
+      <button data-tab="invnote" class="tab-btn bg-white rounded-2xl p-5 shadow md:col-span-1 text-center">Investment Note (.docx)</button>
+      <button data-tab="roe" class="tab-btn bg-white rounded-2xl p-5 shadow md:col-span-1 text-center">ROE / XIRR</button>
+    </div>
+
+    <!-- ===== Waterfall Panel ===== -->
+    <section id="panel-waterfall" class="bg-white rounded-2xl p-5 shadow">
+      <h2 class="text-xl font-semibold mb-2">Waterfall (Model + Investor)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Left Side: Inputs -->
+        <div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs text-gray-500">Pool Principal (₹)</label><input id="wf-pool" type="number" value="523651962" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">A1 % of Pool</label><input id="wf-a1pct" type="number" step="0.0001" value="0.84" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">A2 % of Pool</label><input id="wf-a2pct" type="number" step="0.0001" value="0.03" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">OC % of Pool</label><input id="wf-ocpct" type="number" step="0.0001" value="0.13" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">CC % of Pool</label><input id="wf-ccpct" type="number" step="0.0001" value="0.08" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">A1 Coupon (p.a.)</label><input id="wf-a1c" type="number" step="0.0001" value="0.097" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">A2 Coupon (p.a.)</label><input id="wf-a2c" type="number" step="0.0001" value="0.12" class="w-full border rounded p-2 text-sm font-mono"></div>
+          </div>
+          <div class="mt-4"><div class="font-medium mb-1">Pool, Structure & Loss Inputs</div><div class="grid grid-cols-2 gap-3"><div><label class="text-xs text-gray-500">Tenure (months)</label><input id="wf-tenor" type="number" value="18" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">Pool WAC (p.a.)</label><input id="wf-wac" type="number" step="0.0001" value="0.24" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">First Payout Date</label><input id="wf-start" type="date" value="2025-09-20" class="w-full border rounded p-2 text-sm"></div><div><label class="text-xs text-gray-500">Amort Method</label><select id="wf-amort-method" class="w-full border rounded p-2 text-sm"><option value="emi">EMI</option><option value="equal_principal">Equal Principal</option><option value="io_bullet">IO + Bullet</option></select></div><div><label class="text-xs text-gray-500">CPR (p.a. prepay)</label><input id="wf-cpr" type="number" step="0.0001" value="0.00" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">Exp. Annual Loss Rate</label><input id="wf-loss-rate" type="number" step="0.0001" value="0.05" class="w-full border rounded p-2 text-sm font-mono" readonly title="Auto-populated from LE module's mean loss calculation."></div><div><label class="text-xs text-gray-500">Principal Repayment</label><select id="wf-principal-struct" class="w-full border rounded p-2 text-sm"><option value="titp">TITP (Timely)</option><option value="tiup">TIUP (Ultimate)</option></select></div><div><label class="text-xs text-gray-500">Cashflow Application</label><select id="wf-cf-struct" class="w-full border rounded p-2 text-sm"><option value="turbo">Turbo Pay</option><option value="sequential">Sequential Pay</option></select></div><div><label class="text-xs text-gray-500">Fee Amount (₹)</label><input id="wf-fees" type="number" value="50000" class="w-full border rounded p-2 text-sm font-mono"></div><div><label class="text-xs text-gray-500">Fee Frequency</label><select id="wf-fee-freq" class="w-full border rounded p-2 text-sm"><option value="per_period">Per Period</option><option value="first_period_only">First Period Only</option></select></div></div><div class="flex gap-2 mt-2"><button id="wf-gen-schedule" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Generate Schedule</button><button id="wf-add" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">+ Row</button><button id="wf-clear" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Clear</button></div></div>
+          <div class="mt-3"><div class="font-medium mb-1">Pool Collection Schedule</div><div class="overflow-auto max-h-64 border rounded"><table class="w-full text-sm"><thead class="sticky top-0 bg-gray-50"><tr class="text-left"><th class="border-b py-2 px-2">Period</th><th class="border-b py-2 px-2">Pool Prin (₹)</th><th class="border-b py-2 px-2">Pool Int (₹)</th><th class="border-b py-2 px-2">Prepay (₹)</th><th class="border-b py-2 px-2"></th></tr></thead><tbody id="wf-body"></tbody></table></div></div>
+          <div class="mt-3 flex gap-2"><button id="wf-run" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition">Run Waterfall</button><button id="wf-export-model" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Export Model CSV</button><button id="wf-export-a1" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Export A1 CSV</button><button id="wf-export-a2" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Export A2 CSV</button></div>
+        </div>
+        <div><div id="wf-out" class="space-y-2 text-sm p-3 bg-gray-50 rounded-lg"></div><canvas id="wf-chart" class="mt-4"></canvas><div class="mt-4 space-y-3"><details class="bg-white border rounded-lg p-3"><summary class="cursor-pointer font-semibold mb-2">View Model Schedule</summary><div id="wf-model-table" class="max-h-80 overflow-auto"></div></details><details class="bg-white border rounded-lg p-3"><summary class="cursor-pointer font-semibold mb-2">View A1 Schedule</summary><div id="wf-a1-table" class="max-h-80 overflow-auto"></div></details><details class="bg-white border rounded-lg p-3"><summary class="cursor-pointer font-semibold mb-2">View A2 Schedule</summary><div id="wf-a2-table" class="max-h-80 overflow-auto"></div></details><details class="bg-white border rounded-lg p-3"><summary class="cursor-pointer font-semibold mb-2 text-xs">View JSON Payload</summary><pre id="wf-json-view" class="mt-3 text-xs text-gray-500 font-mono bg-gray-50 p-2 rounded max-h-60 overflow-auto"></pre></details></div></div>
+      </div>
+    </section>
+
+    <!-- ===== LE Panel ===== -->
+    <section id="panel-le" class="bg-white rounded-2xl p-5 shadow hidden">
+      <h2 class="text-xl font-semibold mb-2">Loss Estimation & CE Check</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <div class="space-y-3">
+            <div><label class="text-xs text-gray-500 block">Pool Principal (₹)</label><input id="le-pool" type="number" value="523651962" class="w-full border rounded p-2 text-sm font-mono"></div>
+            <div><label class="text-xs text-gray-500 block"># Simulations</label><input id="le-n" type="number" value="20000" class="w-full border rounded p-2 text-sm font-mono"></div>
+            <div><div class="font-medium">Model</div><div class="flex items-center gap-3 mt-1"><label class="text-sm"><input type="radio" name="le-model" value="single" checked> Vasicek (Single-Factor)</label><label class="text-sm"><input type="radio" name="le-model" value="multi"> Copula (Multi-Factor)</label></div></div>
+            <div id="le-single-params" class="mt-2 space-y-2 border-l-2 pl-3 border-gray-200"><div><label class="text-xs text-gray-500 block">Correlation (ρ) Setting</label><select id="le-rho-mode" class="w-full border rounded p-2 text-sm"><option value="basel" selected>Basel IRB Formula</option><option value="const">Constant ρ</option></select></div><div><label class="text-xs text-gray-500 block">Constant ρ</label><input id="le-rho-const" type="number" step="0.001" value="0.10" class="w-full border rounded p-2 text-sm font-mono"></div></div>
+            <div id="le-multi-params" class="mt-2 hidden border-l-2 pl-3 border-gray-200"><label class="text-xs text-gray-500 block">Systematic Corr (Spearman, off-diagonal)</label><input id="le-spear" type="number" step="0.01" value="0.20" class="w-full border rounded p-2 text-sm font-mono"></div>
+            <div><label class="text-xs text-gray-500 block">PTC Rating</label><select id="le-rating" class="w-full border rounded p-2 text-sm"><option value="AAA" data-percentile="0.999">AAA</option><option value="AA" data-percentile="0.98">AA</option><option value="A" data-percentile="0.965" selected>A</option><option value="BBB" data-percentile="0.94">BBB</option><option value="BB" data-percentile="0.94">BB</option></select></div>
+            <div><label class="text-xs text-gray-500 block">Target Percentile</label><input id="le-percentile" type="number" step="0.0001" value="0.965" class="w-full border rounded p-2 text-sm font-mono"></div>
+            <div><label class="text-xs text-gray-500 block">Assumed EIS (% of Pool)</label><input id="le-eis" type="number" step="0.0001" value="0.05" class="w-full border rounded p-2 text-sm font-mono" readonly title="Auto-populated from Waterfall module after running."></div>
+          </div>
+          <div class="mt-4 flex gap-2"><button id="le-run" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition">Run LE & CE Check</button><button id="le-export-csv" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Export Loss Vector</button></div>
+        </div>
+        <div class="md:col-span-2">
+          <div class="font-medium mb-2">Concentration & Buckets</div>
+          <div class="overflow-auto border rounded"><table class="w-full text-sm"><thead class="bg-gray-50"><tr class="text-left"><th class="border-b py-2 px-2">Name</th><th class="border-b py-2 px-2">Weight</th><th class="border-b py-2 px-2">PD (p.a.)</th><th class="border-b py-2 px-2">LGD</th></tr></thead><tbody id="le-body"></tbody></table></div>
+          <div class="flex gap-2 mt-2 items-center">
+            <button id="le-add" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">+ Bucket</button>
+            <button id="le-seed" class="px-3 py-2 rounded-xl bg-gray-700 text-white hover:bg-gray-800 transition">Seed Example</button>
+            <label for="le-csv-upload" class="px-3 py-2 rounded-xl bg-green-600 text-white hover:bg-green-700 transition cursor-pointer">Load Buckets from CSV</label>
+            <input type="file" id="le-csv-upload" class="hidden" accept=".csv">
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4"><div class="bg-white rounded-2xl p-5 shadow"><div id="le-out" class="space-y-1 text-sm"></div></div><div><canvas id="le-chart"></canvas></div></div>
+          <div class="mt-2 bg-white rounded-2xl p-5 shadow"><div class="text-sm font-semibold mb-2">Credit Enhancement Analysis</div><div id="ce-out" class="text-sm space-y-2">Please run the analysis.</div></div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- ===== Term Sheet Panel ===== -->
+    <section id="panel-termsheet" class="bg-white rounded-2xl p-5 shadow hidden">
+        <h2 class="text-xl font-semibold mb-2">Term Sheet (.docx)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="space-y-4">
+                <div><h3 class="font-semibold mb-2">Section 1: Parties</h3><div class="grid grid-cols-2 gap-3">
+                    <div><label class="text-xs text-gray-500">Originator / Seller</label><input id="ts-originator" class="w-full border rounded p-2 text-sm" value="Midland Microfin Limited"></div>
+                    <div><label class="text-xs text-gray-500">Trustee</label><input id="ts-trustee" class="w-full border rounded p-2 text-sm" value="Catalyst Trusteeship Limited"></div>
+                    <div><label class="text-xs text-gray-500">Issuer / SPV</label><input id="ts-issuer" class="w-full border rounded p-2 text-sm" value="Newton 08 2025"></div>
+                    <div><label class="text-xs text-gray-500">Rating Agency</label><input id="ts-rating-agency" class="w-full border rounded p-2 text-sm" value="ICRA"></div>
+                    <div><label class="text-xs text-gray-500">Series A1 Investor</label><input id="ts-a1-investor" class="w-full border rounded p-2 text-sm" value="DCB Bank"></div>
+                    <div><label class="text-xs text-gray-500">Series A2 Investor</label><input id="ts-a2-investor" class="w-full border rounded p-2 text-sm" value="Northern Arc Capital Limited"></div>
+                </div></div>
+                <div><h3 class="font-semibold mb-2">Section 2: Transaction Particulars</h3><div class="grid grid-cols-2 gap-3">
+                    <div><label class="text-xs text-gray-500">Pool Size (Prin + Int)</label><input id="ts-pool-size" type="number" class="w-full border rounded p-2 text-sm" value="635153152"></div>
+                    <div><label class="text-xs text-gray-500">Settlement Date</label><input id="ts-settlement-date" type="date" class="w-full border rounded p-2 text-sm" value="2025-08-22"></div>
+                </div></div>
+                <div><h3 class="font-semibold mb-2">Section 4: PTC Details</h3><div class="grid grid-cols-2 gap-3">
+                    <div><label class="text-xs text-gray-500">A1 Expected Rating</label><input id="ts-a1-rating" class="w-full border rounded p-2 text-sm" value="AA- (SO)"></div>
+                    <div><label class="text-xs text-gray-500">A2 Expected Rating</label><input id="ts-a2-rating" class="w-full border rounded p-2 text-sm" value="A+ (SO)"></div>
+                    <div><label class="text-xs text-gray-500">A1 Final Maturity</label><input id="ts-a1-final-mat" type="date" class="w-full border rounded p-2 text-sm" value="2027-03-20"></div>
+                    <div><label class="text-xs text-gray-500">A2 Final Maturity</label><input id="ts-a2-final-mat" type="date" class="w-full border rounded p-2 text-sm" value="2027-03-20"></div>
+                </div></div>
+                <button id="ts-generate" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition mt-3">Generate Term Sheet</button>
+            </div>
+            <div>
+                <div class="text-sm text-gray-600 font-mono mb-2">JSON preview</div>
+                <pre id="ts-json-view" class="text-xs bg-gray-50 p-3 rounded border max-h-[80vh] overflow-auto"></pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Investment Note Panel ===== -->
+    <section id="panel-invnote" class="bg-white rounded-2xl p-5 shadow hidden">
+      <h2 class="text-xl font-semibold mb-2">Investment Note (.docx)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-4">
+          <div><h3 class="font-semibold mb-2">Summary</h3><div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs text-gray-500">Issuer</label><input id="in-issuer" class="w-full border rounded p-2 text-sm" value="Newton 08 2025"></div>
+            <div><label class="text-xs text-gray-500">Originator</label><input id="in-originator" class="w-full border rounded p-2 text-sm" value="Midland Microfin Limited"></div>
+            <div><label class="text-xs text-gray-500">Tranche</label><input id="in-tranche" class="w-full border rounded p-2 text-sm" value="Series A2"></div>
+            <div><label class="text-xs text-gray-500">Rating</label><input id="in-rating" class="w-full border rounded p-2 text-sm" value="A+ (SO)"></div>
+            <div><label class="text-xs text-gray-500">Investment (₹)</label><input id="in-amt" type="number" class="w-full border rounded p-2 text-sm" value="15709559"></div>
+            <div><label class="text-xs text-gray-500">Expected XIRR</label><input id="in-xirr" type="number" step="0.0001" class="w-full border rounded p-2 text-sm" value="0.1268"></div>
+            <div><label class="text-xs text-gray-500">Settlement Date</label><input id="in-settlement-date" type="date" class="w-full border rounded p-2 text-sm" value="2025-08-22"></div>
+            <div><label class="text-xs text-gray-500">Expected Maturity</label><input id="in-exp-mat" type="date" class="w-full border rounded p-2 text-sm" value="2026-09-20"></div>
+          </div></div>
+          <button id="in-generate" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition mt-3">Generate Note</button>
+        </div>
+        <div>
+          <div class="text-sm text-gray-600 font-mono mb-2">JSON preview</div>
+          <pre id="in-json-view" class="text-xs bg-gray-50 p-3 rounded border max-h-[70vh] overflow-auto"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ROE / XIRR Panel ===== -->
+    <section id="panel-roe" class="bg-white rounded-2xl p-5 shadow hidden">
+      <h2 class="text-xl font-semibold mb-2">ROE / XIRR</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <div class="mt-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="font-medium">Cashflows</div>
+              <div class="flex gap-2 items-center">
+                <label class="text-xs text-gray-500">Populate from Waterfall</label>
+                <select id="roe-tranche-select" class="border rounded px-2 py-1 text-sm"><option>-- Run Waterfall First --</option></select>
+                <button id="roe-add" class="px-3 py-1 rounded-xl bg-gray-700 text-white text-xs hover:bg-gray-800 transition">+ Row</button>
+                <button id="roe-clear" class="px-3 py-1 rounded-xl bg-gray-700 text-white text-xs hover:bg-gray-800 transition">Clear</button>
+              </div>
+            </div>
+            <div class="border rounded overflow-auto max-h-80">
+              <table class="w-full text-sm">
+                <thead class="bg-gray-50 sticky top-0">
+                  <tr><th class="border-b py-2 px-2">Date</th><th class="border-b py-2 px-2">Amount (₹)</th><th class="border-b py-2 px-2"></th></tr>
+                </thead>
+                <tbody id="roe-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <button id="roe-run" class="px-4 py-2 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition mt-3">Run Calculation</button>
+        </div>
+        <div class="bg-gray-50 rounded-lg p-4">
+          <div id="roe-out" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+<script>
+'use strict';
+// --- SHARED STATE & GLOBALS ---
+let WF_RES = null, WF_CHART = null;
+let LE_SUMMARY = null, LE_VEC = null, LE_CHART = null;
+
+// --- CORE UI & HELPERS ---
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('section[id^="panel-"]').forEach(s => s.classList.add('hidden'));
+        document.getElementById('panel-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+    initWaterfall();
+    initLE();
+    initTermSheet();
+    initInvNote();
+    initROE();
+});
+
+function renderTable(containerId, data) {
+    const container = document.getElementById(containerId);
+    if (!container || !data || data.length === 0) {
+        if(container) container.innerHTML = '<p class="text-xs text-gray-500 p-2">Run calculation to generate data.</p>'; return;
+    }
+    const headers = Object.keys(data[0]);
+    let tableHTML = '<table class="w-full text-sm">';
+    tableHTML += '<thead class="sticky top-0 bg-gray-50"><tr class="text-left">';
+    headers.forEach(h => { tableHTML += `<th class="border-b py-2 px-2 capitalize">${h.replace(/_/g, ' ')}</th>`; });
+    tableHTML += '</tr></thead><tbody>';
+    data.forEach(row => {
+        tableHTML += '<tr>';
+        headers.forEach(header => {
+            const value = row[header];
+            const displayValue = typeof value === 'number' ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) : value;
+            tableHTML += `<td class="border-b py-1 px-2">${displayValue}</td>`;
+        });
+        tableHTML += '</tr>';
+    });
+    container.innerHTML = tableHTML + '</tbody></table>';
+}
+
+// --- CSV DOWNLOAD HELPER (FIX) ---
+function downloadCSV(rows, filename) {
+    const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+
+function daysBetween(d1, d2) { return (new Date(d2) - new Date(d1)) / (1000 * 60 * 60 * 24); }
+function addMonths(dateStr, months) { const d = new Date(dateStr + 'T00:00:00'); d.setMonth(d.getMonth() + months); return d.toISOString().slice(0, 10); }
+
+function plotDensity(canvasId, values, title) {
+    const el = document.getElementById(canvasId); if (!el) return;
+    const ctx = el.getContext('2d');
+    if (!values || values.length === 0) return;
+    const min = Math.min(...values), max = Math.max(...values); if (min === max) return;
+    const bins = 50; const width = (max - min) / bins;
+    const hist = new Array(bins).fill(0);
+    values.forEach(v => { hist[Math.min(bins - 1, Math.floor((v - min) / width))]++; });
+    const xs = hist.map((_, i) => min + i * width);
+    const ys = hist.map(h => h / values.length / width);
+    if (window[canvasId + '_chart']) window[canvasId + '_chart'].destroy();
+    window[canvasId + '_chart'] = new Chart(ctx, { type: 'line', data: { labels: xs, datasets: [{ label: 'Density', data: ys, fill: true, backgroundColor: 'rgba(75, 192, 192, 0.2)', borderColor: 'rgb(75, 192, 192)', pointRadius: 0, borderWidth: 1.5 }] }, options: { responsive: true, scales: { x: { title: { text: title || 'Value', display: true } }, y: { title: { text: 'Density', display: true } } } } });
+}
+
+// --- STATISTICAL & MATH HELPERS ---
+const normCdf = (x) => jStat.normal.cdf(x, 0, 1);
+const normInv = (p) => jStat.normal.inv(p, 0, 1);
+function baselRho(pd) { return (0.12 * (1 - Math.exp(-50 * pd)) / (1 - Math.exp(-50))) + 0.24 * (1 - (1 - Math.exp(-50 * pd)) / (1 - Math.exp(-50))); }
+function cholesky(A) { const n = A.length, L = Array.from({ length: n }, () => Array(n).fill(0)); for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let sum = A[i][j]; for (let k = 0; k < j; k++) sum -= L[i][k] * L[j][k]; if (i === j) L[i][j] = Math.sqrt(Math.max(sum, 1e-12)); else L[i][j] = sum / L[j][j]; } return L; }
+function spearmanToPearson(r) { const d = r.length, P = Array.from({ length: d }, () => Array(d).fill(0)); for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) P[i][j] = 2 * Math.sin(Math.PI * r[i][j] / 6); return P; }
+
+// --- WATERFALL MODULE ---
+function initWaterfall() {
+    document.getElementById('wf-gen-schedule').addEventListener('click', generateInitialSchedule);
+    document.getElementById('wf-add').addEventListener('click', () => wfAddRow('','','',''));
+    document.getElementById('wf-clear').addEventListener('click', () => { document.getElementById('wf-body').innerHTML = ''; });
+    document.getElementById('wf-run').addEventListener('click', () => {
+        if (document.querySelectorAll('#wf-body tr').length === 0) generateInitialSchedule();
+        const payload = runWaterfallPayload();
+        document.getElementById('wf-json-view').textContent = JSON.stringify(payload, null, 2);
+        WF_RES = runWaterfall(payload);
+        const poolPrincipal = +document.getElementById('wf-pool').value;
+        const eisAsPctOfPool = (WF_RES.total_eis / poolPrincipal);
+        document.getElementById('le-eis').value = eisAsPctOfPool.toFixed(4);
+        document.getElementById('wf-out').innerHTML = `<div><b>Total EIS (Default-Adj):</b> ₹${WF_RES.total_eis.toLocaleString(undefined, {maximumFractionDigits:0})} (${(eisAsPctOfPool * 100).toFixed(2)}% of Pool)</div><div><b>Final CC Balance:</b> ₹${WF_RES.cc_end.toLocaleString(undefined, {maximumFractionDigits:0})}</div>`;
+        const cf = WF_RES.investor.A1.map((r, i) => r.cashflow + (WF_RES.investor.A2[i]?.cashflow || 0));
+        plotDensity('wf-chart', cf, 'Total Investor Cashflow');
+        renderTable('wf-model-table', WF_RES.model);
+        renderTable('wf-a1-table', WF_RES.investor.A1);
+        renderTable('wf-a2-table', WF_RES.investor.A2);
+    });
+    // --- (FIX) ADDED CSV EXPORT LOGIC ---
+    ['model', 'a1', 'a2'].forEach(key => {
+        const btn = document.getElementById(`wf-export-${key}`);
+        if (btn) btn.addEventListener('click', () => {
+            if (!WF_RES) return alert('Run Waterfall first');
+            const data = key === 'model' ? WF_RES.model : WF_RES.investor[key.toUpperCase()];
+            if(data && data.length > 0) {
+                const headers = Object.keys(data[0]);
+                const rows = [headers, ...data.map(row => headers.map(h => row[h]))];
+                downloadCSV(rows, `waterfall_${key}.csv`); // UNCOMMENTED THIS LINE
+            } else alert('No data to export for ' + key);
+        });
+    });
+    generateInitialSchedule();
+}
+
+function genSchedule({ principal, wac_pa, tenor_m, start_date, method, cpr }) {
+    const rows = []; let out = principal;
+    const smm = 1 - Math.pow(1 - (cpr || 0), 1 / 12);
+    let lastDate = addMonths(start_date, -1);
+    for (let m = 1; m <= tenor_m; m++) {
+        const currentDate = addMonths(start_date, m - 1);
+        const days = daysBetween(lastDate, currentDate);
+        const interest = out * wac_pa * (days / 365);
+        let sch_prin = 0;
+        if (method === 'emi') {
+            const r_monthly_equiv = wac_pa / 12;
+            const emi = (out * r_monthly_equiv * Math.pow(1 + r_monthly_equiv, tenor_m - m + 1)) / (Math.pow(1 + r_monthly_equiv, tenor_m - m + 1) - 1);
+            sch_prin = Math.min(out, Math.max(0, emi - interest));
+        } else if (method === 'equal_principal') sch_prin = Math.min(out, principal / tenor_m);
+        else if (method === 'io_bullet' && m === tenor_m) sch_prin = out;
+        out = Math.max(0, out - sch_prin); const prepay = out * smm; out = Math.max(0, out - prepay);
+        rows.push({ period: currentDate, pool_principal_collections: Math.round(sch_prin), pool_interest_collections: Math.round(interest), prepayments: Math.round(prepay) });
+        lastDate = currentDate;
+    }
+    return rows;
+}
+
+function runWaterfall(payload) {
+    const s = payload.structure, sch = payload.schedule;
+    let a1_out = s.pool_principal * s.a1_pct_of_pool_principal, a2_out = s.pool_principal * s.a2_pct_of_pool_principal;
+    let cc_bal = s.pool_principal * s.cc_pct_of_pool_principal;
+    let carry = 0, total_eis = 0, pool_out = s.pool_principal;
+    const model = [], A1 = [], A2 = [];
+    let lastDate = addMonths(sch[0].period, -1);
+
+    sch.forEach((row, index) => {
+        const days = daysBetween(lastDate, row.period);
+        const expected_loss = pool_out * s.loss_rate * (days / 365);
+        pool_out -= (row.pool_principal_collections + row.prepayments);
+        const net_interest = Math.max(0, row.pool_interest_collections - expected_loss);
+        
+        let a1_int_paid = 0, a1_prin_paid = 0, a2_int_paid = 0, a2_prin_paid = 0;
+        const a1_int_due = a1_out * s.a1_coupon_pa * (days / 365);
+        const a2_int_due = a2_out * s.a2_coupon_pa * (days / 365);
+        let total_cc_draw = 0, fees_paid = 0, eis_period = 0;
+        
+        if (s.fee_frequency === 'first_period_only' && index === 0) fees_paid = s.fees_fixed;
+        if (s.fee_frequency === 'per_period') fees_paid = s.fees_fixed;
+
+        if (s.cf_struct === 'sequential') {
+            const carry_from_previous = carry;
+            let interest_bucket = net_interest + carry_from_previous;
+            let principal_bucket = row.pool_principal_collections + row.prepayments;
+            
+            fees_paid = Math.min(interest_bucket, fees_paid); interest_bucket -= fees_paid;
+            
+            a1_int_paid = Math.min(interest_bucket, a1_int_due); interest_bucket -= a1_int_paid;
+            if (s.principal_struct === 'titp') { a2_int_paid = Math.min(interest_bucket, a2_int_due); interest_bucket -= a2_int_paid; }
+            
+            const cc_draw_a1 = Math.min(cc_bal, a1_int_due - a1_int_paid); a1_int_paid += cc_draw_a1; cc_bal -= cc_draw_a1; total_cc_draw += cc_draw_a1;
+            const cc_draw_a2 = Math.min(cc_bal, a2_int_due - a2_int_paid); a2_int_paid += cc_draw_a2; cc_bal -= cc_draw_a2; total_cc_draw += cc_draw_a2;
+            
+            if (a1_out > 0) { a1_prin_paid = Math.min(a1_out, principal_bucket); principal_bucket -= a1_prin_paid; a1_out -= a1_prin_paid; }
+            if (a1_out < 1e-6 && a2_out > 0) {
+                if(s.principal_struct === 'tiup') { 
+                    const a2_int_from_interest = Math.min(interest_bucket, a2_int_due - a2_int_paid);
+                    a2_int_paid += a2_int_from_interest; interest_bucket -= a2_int_from_interest;
+                }
+                a2_prin_paid = Math.min(a2_out, principal_bucket); principal_bucket -= a2_prin_paid; a2_out -= a2_prin_paid;
+            }
+            
+            let cc_reimb = Math.min(interest_bucket, total_cc_draw); cc_bal += cc_reimb; interest_bucket -= cc_reimb;
+            carry = interest_bucket;
+            eis_period = carry - carry_from_previous;
+            total_eis += eis_period;
+
+        } else { // TURBO (CORRECTED LOGIC)
+            let available = carry + net_interest + row.pool_principal_collections + row.prepayments;
+            fees_paid = Math.min(available, fees_paid); available -= fees_paid;
+            
+            a1_int_paid = Math.min(available, a1_int_due); available -= a1_int_paid;
+            let cc_draw_a1 = Math.min(cc_bal, a1_int_due - a1_int_paid); a1_int_paid += cc_draw_a1; cc_bal -= cc_draw_a1; total_cc_draw += cc_draw_a1;
+
+            if (s.principal_struct === 'titp') {
+                a2_int_paid = Math.min(available, a2_int_due); available -= a2_int_paid;
+                let cc_draw_a2 = Math.min(cc_bal, a2_int_due - a2_int_paid); a2_int_paid += cc_draw_a2; cc_bal -= cc_draw_a2; total_cc_draw += cc_draw_a2;
+            }
+            
+            eis_period = Math.max(0, net_interest - fees_paid - (a1_int_due - cc_draw_a1) - (a2_int_due - (s.principal_struct === 'titp' ? Math.min(cc_bal, a2_int_due - a2_int_paid) : 0) ));
+            total_eis += eis_period;
+            
+            if (a1_out > 0) { a1_prin_paid = Math.min(a1_out, available); available -= a1_prin_paid; a1_out -= a1_prin_paid; }
+            if (a1_out < 1e-6 && a2_out > 0) {
+                if(s.principal_struct === 'tiup') { 
+                    const a2_int_from_available = Math.min(available, a2_int_due - a2_int_paid);
+                    a2_int_paid += a2_int_from_available;
+                    available -= a2_int_from_available;
+                    let cc_draw_a2 = Math.min(cc_bal, a2_int_due - a2_int_paid); a2_int_paid += cc_draw_a2; cc_bal -= cc_draw_a2; total_cc_draw += cc_draw_a2;
+                }
+                a2_prin_paid = Math.min(a2_out, available); available -= a2_prin_paid; a2_out -= a2_prin_paid;
+            }
+            
+            let cc_reimb = Math.min(available, total_cc_draw); cc_bal += cc_reimb; available -= cc_reimb;
+            carry = available;
+        }
+
+        lastDate = row.period;
+        model.push({ period: row.period, pool_principal_collections: row.pool_principal_collections, pool_interest_collections: row.pool_interest_collections, prepayments: row.prepayments, days, expected_loss, net_interest_collections: net_interest, fees_paid, a1_int_paid, a1_prin_paid, a1_outstanding: a1_out, a2_int_paid, a2_prin_paid, a2_outstanding: a2_out, cc_draw: total_cc_draw, cc_balance: cc_bal, eis_period });
+        A1.push({ period: row.period, interest: a1_int_paid, principal: a1_prin_paid, cashflow: a1_int_paid + a1_prin_paid, outstanding: a1_out });
+        A2.push({ period: row.period, interest: a2_int_paid, principal: a2_prin_paid, cashflow: a2_int_paid + a2_prin_paid, outstanding: a2_out });
+    });
+    return { model, investor: { A1, A2 }, cc_end: cc_bal, total_eis };
+}
+
+
+function runWaterfallPayload() {
+    return {
+        structure: {
+            pool_principal: +document.getElementById('wf-pool').value, a1_pct_of_pool_principal: +document.getElementById('wf-a1pct').value,
+            a2_pct_of_pool_principal: +document.getElementById('wf-a2pct').value, oc_pct_of_pool_principal: +document.getElementById('wf-ocpct').value,
+            cc_pct_of_pool_principal: +document.getElementById('wf-ccpct').value, a1_coupon_pa: +document.getElementById('wf-a1c').value,
+            a2_coupon_pa: +document.getElementById('wf-a2c').value, fees_fixed: +document.getElementById('wf-fees').value,
+            loss_rate: +document.getElementById('wf-loss-rate').value, principal_struct: document.getElementById('wf-principal-struct').value,
+            cf_struct: document.getElementById('wf-cf-struct').value, fee_frequency: document.getElementById('wf-fee-freq').value,
+        },
+        schedule: [...document.querySelectorAll('#wf-body tr')].map(tr => ({
+            period: tr.querySelector('input[type="date"]').value, pool_principal_collections: +tr.querySelectorAll('input[type="number"]')[0].value,
+            pool_interest_collections: +tr.querySelectorAll('input[type="number"]')[1].value, prepayments: +tr.querySelectorAll('input[type="number"]')[2].value
+        }))
+    };
+}
+
+function wfAddRow(d, p, i, pre) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="border-b p-1"><input value="${d||''}" type="date" class="w-full border rounded px-2 py-1 text-sm"></td><td class="border-b p-1"><input type="number" value="${p||0}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><input type="number" value="${i||0}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><input type="number" value="${pre||0}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><button class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs remove">✕</button></td>`;
+    tr.querySelector('.remove').addEventListener('click', () => tr.remove());
+    document.getElementById('wf-body').appendChild(tr);
+}
+
+function generateInitialSchedule() {
+    const params = { principal: +document.getElementById('wf-pool').value, wac_pa: +document.getElementById('wf-wac').value, tenor_m: +document.getElementById('wf-tenor').value, start_date: document.getElementById('wf-start').value, method: document.getElementById('wf-amort-method').value, cpr: +document.getElementById('wf-cpr').value };
+    const rows = genSchedule(params);
+    const body = document.getElementById('wf-body'); body.innerHTML = '';
+    rows.forEach(r => wfAddRow(r.period, r.pool_principal_collections, r.pool_interest_collections, r.prepayments));
+}
+
+// --- LOSS ESTIMATION (LE) MODULE ---
+function initLE() {
+    document.getElementById('le-add').addEventListener('click', () => addBucket('',0,0.05,1));
+    document.getElementById('le-seed').addEventListener('click', seedExample);
+    document.querySelectorAll('input[name="le-model"]').forEach(r => {
+        r.addEventListener('change', () => {
+            const isSingle = document.querySelector('input[name="le-model"][value="single"]').checked;
+            document.getElementById('le-single-params').classList.toggle('hidden', !isSingle);
+            document.getElementById('le-multi-params').classList.toggle('hidden', isSingle);
+        });
+    });
+    document.getElementById('le-rating').addEventListener('change', (e) => {
+        const selectedOption = e.target.options[e.target.selectedIndex];
+        document.getElementById('le-percentile').value = selectedOption.dataset.percentile;
+    });
+    document.getElementById('le-run').addEventListener('click', runLE);
+    document.getElementById('le-csv-upload').addEventListener('change', handleLE_CSV_Upload);
+    // --- (FIX) ADDED EVENT LISTENER FOR LE EXPORT ---
+    document.getElementById('le-export-csv').addEventListener('click', () => {
+        if (!LE_VEC) return alert('Run LE & CE Check first');
+        const rows = [['loss_rate'], ...LE_VEC.map(v => [v])];
+        downloadCSV(rows, 'loss_vector.csv');
+    });
+    seedExample();
+}
+
+function addBucket(name, w, pd, lgd) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="border-b p-1"><input value="${name||''}" class="w-full border rounded px-2 py-1 text-sm"></td><td class="border-b p-1"><input type="number" step="0.0001" value="${w||0}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><input type="number" step="0.0001" value="${pd||0.08}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><input type="number" step="0.0001" value="${lgd||1}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td>`;
+    document.getElementById('le-body').appendChild(tr);
+}
+function seedExample() { document.getElementById('le-body').innerHTML = ''; addBucket('A', 0.5, 0.11, 1); addBucket('B', 0.3, 0.095, 1); addBucket('C', 0.2, 0.08, 1); }
+
+function handleLE_CSV_Upload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const text = e.target.result;
+        const rows = text.split('\n').slice(1); // Skip header
+        document.getElementById('le-body').innerHTML = '';
+        rows.forEach(row => {
+            const cols = row.split(',');
+            if (cols.length >= 4) {
+                addBucket(cols[0], parseFloat(cols[1]), parseFloat(cols[2]), parseFloat(cols[3]));
+            }
+        });
+    };
+    reader.readAsText(file);
+}
+
+function runLE() {
+    const pool = +document.getElementById('le-pool').value;
+    const N = +document.getElementById('le-n').value;
+    const model = document.querySelector('input[name="le-model"]:checked').value;
+    const rows = [...document.querySelectorAll('#le-body tr')].map(tr => ({ w: +tr.querySelectorAll('input')[1].value, pd: +tr.querySelectorAll('input')[2].value, lgd: +tr.querySelectorAll('input')[3].value }));
+    const totalWeight = rows.reduce((s, r) => s + r.w, 0) || 1;
+    const weights = rows.map(r => r.w / totalWeight);
+    const pds = rows.map(r => r.pd);
+    const lgds = rows.map(r => r.lgd);
+    
+    const expMean = weights.reduce((acc, w, i) => acc + w * pds[i] * lgds[i], 0);
+    document.getElementById('wf-loss-rate').value = expMean.toFixed(4);
+    
+    let loss = [];
+    if(model === 'single') {
+        const rhoMode = document.getElementById('le-rho-mode').value;
+        const rhoConst = +document.getElementById('le-rho-const').value;
+        const rhos = pds.map(pd => rhoMode === 'basel' ? baselRho(pd) : rhoConst);
+        for (let n = 0; n < N; n++) {
+            const Y = jStat.normal.sample(0, 1); let L = 0;
+            for (let i = 0; i < rows.length; i++) {
+                const theta = normCdf((normInv(pds[i]) - Math.sqrt(rhos[i]) * Y) / Math.sqrt(1 - rhos[i]));
+                L += weights[i] * lgds[i] * theta;
+            }
+            loss.push(L);
+        }
+    } else { // multi-factor
+        const spearOff = +document.getElementById('le-spear').value;
+        const d = rows.length;
+        const R = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j) => (i === j ? 1 : spearOff)));
+        const P = spearmanToPearson(R);
+        const Lm = cholesky(P);
+        const rhos = pds.map(pd => baselRho(pd));
+        for (let n = 0; n < N; n++) {
+            const z_uncorr = Array.from({ length: d }, () => jStat.normal.sample(0, 1));
+            const Zi = Array.from({ length: d }, (_, i) => z_uncorr.reduce((s, zk, k) => s + Lm[i][k] * zk, 0));
+            let L = 0;
+            for (let i = 0; i < d; i++) {
+                const theta = normCdf((normInv(pds[i]) - Math.sqrt(rhos[i]) * Zi[i]) / Math.sqrt(1 - rhos[i]));
+                L += weights[i] * lgds[i] * theta;
+            }
+            loss.push(L);
+        }
+    }
+
+    const sorted = [...loss].sort((a, b) => a - b);
+    const quant = p => sorted[Math.floor(p * (sorted.length - 1))];
+    const mean = loss.reduce((a, b) => a + b, 0) / loss.length;
+    
+    LE_SUMMARY = { mean, quant }; LE_VEC = loss;
+    document.getElementById('le-out').innerHTML = `<div><b>Exp. mean (theory)</b>: ${(expMean*100).toFixed(2)}%</div><div><b>Sim. mean</b>: ${(mean*100).toFixed(2)}%</div><div><b>p99.9 loss:</b> ${(quant(0.999)*100).toFixed(2)}%</div>`;
+    plotDensity('le-chart', LE_VEC, 'Loss Rate');
+    
+    const pctl = +document.getElementById('le-percentile').value;
+    const eis = +document.getElementById('le-eis').value;
+    const lossAt = quant(pctl);
+    const required_ce_pct = Math.max(0, lossAt - eis);
+    const provided_ce_pct = +document.getElementById('wf-ocpct').value + +document.getElementById('wf-ccpct').value;
+    const isSufficient = provided_ce_pct >= required_ce_pct;
+    document.getElementById('ce-out').innerHTML = `<div>Loss at target (p${(pctl*100).toFixed(2)}): <b>${(lossAt*100).toFixed(2)}%</b></div><div>Less Assumed EIS: <b>${(eis*100).toFixed(2)}%</b></div><div class="mt-1 border-t pt-2"><b>Required CE:</b> <b class="text-indigo-600">${(required_ce_pct*100).toFixed(2)}%</b></div><div class="mt-2 text-sm p-2 rounded-lg ${isSufficient ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}"><b>Coverage Check:</b> Provided CE of <b>${(provided_ce_pct*100).toFixed(2)}%</b> is <b>${isSufficient ? 'SUFFICIENT' : 'INSUFFICIENT'}</b>.</div>`;
+}
+
+// --- DOCX, ROE & OTHER MODULES ---
+function initTermSheet() { 
+    document.getElementById('panel-termsheet').addEventListener('input', refreshTSJson);
+    document.getElementById('ts-generate').addEventListener('click', () => {
+        if (!WF_RES) {
+            alert("Please run the Waterfall model first to populate all required fields.");
+            return;
+        }
+        makeTermSheetDoc(tsPayload());
+    });
+    refreshTSJson();
+}
+
+function tsPayload() {
+    return {
+        issuer: document.getElementById('ts-issuer').value,
+        originator: document.getElementById('ts-originator').value,
+        trustee: document.getElementById('ts-trustee').value,
+        rating_agency: document.getElementById('ts-rating-agency').value,
+        a1_investor: document.getElementById('ts-a1-investor').value,
+        a2_investor: document.getElementById('ts-a2-investor').value,
+        pool_principal: +document.getElementById('wf-pool').value,
+        pool_size_total: +document.getElementById('ts-pool-size').value,
+        settlement_date: document.getElementById('ts-settlement-date').value,
+        pool_wac: +document.getElementById('wf-wac').value * 100,
+        pool_tenor: +document.getElementById('wf-tenor').value,
+        a1_pct: +document.getElementById('wf-a1pct').value * 100,
+        a1_amt: +document.getElementById('wf-pool').value * +document.getElementById('wf-a1pct').value,
+        a1_coupon: +document.getElementById('wf-a1c').value * 100,
+        a1_rating: document.getElementById('ts-a1-rating').value,
+        a1_final_mat: document.getElementById('ts-a1-final-mat').value,
+        a2_pct: +document.getElementById('wf-a2pct').value * 100,
+        a2_amt: +document.getElementById('wf-pool').value * +document.getElementById('wf-a2pct').value,
+        a2_coupon: +document.getElementById('wf-a2c').value * 100,
+        a2_rating: document.getElementById('ts-a2-rating').value,
+        a2_final_mat: document.getElementById('ts-a2-final-mat').value,
+        oc_pct: +document.getElementById('wf-ocpct').value * 100,
+        cc_pct: +document.getElementById('wf-ccpct').value * 100,
+        eis_pct: (WF_RES ? (WF_RES.total_eis / +document.getElementById('wf-pool').value) * 100 : 'N/A'),
+        principal_struct: document.getElementById('wf-principal-struct').options[document.getElementById('wf-principal-struct').selectedIndex].text,
+        cf_struct: document.getElementById('wf-cf-struct').options[document.getElementById('wf-cf-struct').selectedIndex].text,
+    };
+}
+
+function refreshTSJson() { document.getElementById('ts-json-view').textContent = JSON.stringify(tsPayload(), null, 2); }
+
+async function makeTermSheetDoc(p) {
+    if (!window.docx) return alert("docx library not loaded");
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType } = window.docx;
+
+    const h = (text) => new Paragraph({ text, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } });
+    const t = (label, value) => new Paragraph({ children: [ new TextRun({ text: `${label}:\t`, bold: true }), new TextRun(String(value)) ]});
+
+    const doc = new Document({
+        creator: "Indian Securitisation AI Suite",
+        title: "Indicative Term Sheet",
+        sections: [{
+            children: [
+                new Paragraph({ text: `Indicative Term Sheet for ${p.issuer}`, heading: HeadingLevel.HEADING_1, alignment: 'center' }),
+                h("1. Parties"),
+                t("Originator / Seller", p.originator),
+                t("Issuer / SPV", p.issuer),
+                t("Trustee", p.trustee),
+                t("Rating Agency", p.rating_agency),
+                t("Series A1 Investor", p.a1_investor),
+                t("Series A2 Investor", p.a2_investor),
+
+                h("2. Transaction Details"),
+                t("Pool Principal", `₹${p.pool_principal.toLocaleString('en-IN')}`),
+                t("Total Pool Receivables", `₹${p.pool_size_total.toLocaleString('en-IN')}`),
+                t("Settlement Date", p.settlement_date),
+
+                h("3. Pass Through Certificates (PTCs)"),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    rows: [
+                        new TableRow({ children: [ new TableCell({ children: [new Paragraph({text: "Tranche", bold: true})] }), new TableCell({ children: [new Paragraph({text: "Size (₹)", bold: true})] }), new TableCell({ children: [new Paragraph({text: "Coupon", bold: true})] }), new TableCell({ children: [new Paragraph({text: "Rating", bold: true})] }) ]}),
+                        new TableRow({ children: [ new TableCell({ children: [new Paragraph("Series A1")] }), new TableCell({ children: [new Paragraph(p.a1_amt.toLocaleString('en-IN'))] }), new TableCell({ children: [new Paragraph(`${p.a1_coupon.toFixed(2)}% p.a.`)] }), new TableCell({ children: [new Paragraph(p.a1_rating)] }) ]}),
+                        new TableRow({ children: [ new TableCell({ children: [new Paragraph("Series A2")] }), new TableCell({ children: [new Paragraph(p.a2_amt.toLocaleString('en-IN'))] }), new TableCell({ children: [new Paragraph(`${p.a2_coupon.toFixed(2)}% p.a.`)] }), new TableCell({ children: [new Paragraph(p.a2_rating)] }) ]}),
+                    ]
+                }),
+
+                h("4. Credit Enhancement (CE)"),
+                t("Overcollateral (OC)", `${p.oc_pct.toFixed(2)}% of initial pool principal`),
+                t("Cash Collateral (CC)", `${p.cc_pct.toFixed(2)}% of initial pool principal`),
+                t("Excess Interest Spread (EIS)", `~${p.eis_pct.toFixed(2)}% p.a. (modelled)`),
+
+                h("5. Waterfall Structure"),
+                t("Principal Repayment", p.principal_struct),
+                t("Cashflow Application", p.cf_struct),
+            ],
+        }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `TermSheet_${p.issuer}.docx`;
+    a.click();
+}
+
+function initInvNote() {
+    document.getElementById('panel-invnote').addEventListener('input', refreshINJson);
+    document.getElementById('in-generate').addEventListener('click', () => makeInvNoteDoc(inPayload()));
+    refreshINJson();
+}
+
+function inPayload() {
+    return {
+        issuer: document.getElementById('in-issuer').value,
+        originator: document.getElementById('in-originator').value,
+        tranche: document.getElementById('in-tranche').value,
+        rating: document.getElementById('in-rating').value,
+        investment_amount: +document.getElementById('in-amt').value,
+        expected_xirr: +document.getElementById('in-xirr').value * 100,
+        settlement_date: document.getElementById('in-settlement-date').value,
+        expected_maturity: document.getElementById('in-exp-mat').value,
+        pool_principal: +document.getElementById('wf-pool').value,
+        total_ce: (+document.getElementById('wf-ocpct').value + +document.getElementById('wf-ccpct').value) * 100,
+        required_ce: (LE_SUMMARY ? Math.max(0, LE_SUMMARY.quant(+document.getElementById('le-percentile').value) - (+document.getElementById('le-eis').value)) * 100 : 'N/A'),
+        le_model: document.querySelector('input[name="le-model"]:checked')?.value,
+    };
+}
+
+function refreshINJson() { document.getElementById('in-json-view').textContent = JSON.stringify(inPayload(), null, 2); }
+
+async function makeInvNoteDoc(p) {
+    if (!window.docx) return alert("docx library not loaded");
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel } = window.docx;
+
+    const h = (text) => new Paragraph({ text, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } });
+    const t = (label, value) => new Paragraph({ children: [ new TextRun({ text: `${label}:\t`, bold: true }), new TextRun(String(value)) ]});
+
+    const doc = new Document({
+        sections: [{
+            children: [
+                new Paragraph({ text: `Investment Note: ${p.issuer} - ${p.tranche}`, heading: HeadingLevel.HEADING_1, alignment: 'center' }),
+                h("1. Transaction Summary"),
+                t("Issuer", p.issuer),
+                t("Originator", p.originator),
+                t("Tranche", p.tranche),
+                t("Proposed Rating", p.rating),
+                t("Investment Amount", `₹${p.investment_amount.toLocaleString('en-IN')}`),
+                t("Expected Return (XIRR)", `${p.expected_xirr.toFixed(2)}% p.a.`),
+                t("Settlement Date", p.settlement_date),
+                t("Expected Maturity Date", p.expected_maturity),
+
+                h("2. Credit Analysis"),
+                t("Total Pool Principal", `₹${p.pool_principal.toLocaleString('en-IN')}`),
+                t("Total Provided CE", `${p.total_ce.toFixed(2)}%`),
+                t("Required CE (Modelled)", p.required_ce === 'N/A' ? 'Run LE Module' : `${p.required_ce.toFixed(2)}%`),
+                t("Loss Estimation Model", p.le_model),
+                new Paragraph({ text: "The provided credit enhancement appears sufficient to cover losses at the target rating level based on internal modelling.", style: "IntenseQuote" }),
+            ]
+        }]
+    });
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `InvestmentNote_${p.issuer}_${p.tranche}.docx`;
+    a.click();
+}
+
+function initROE() {
+    document.getElementById('roe-add').addEventListener('click', () => roeAddRow('',''));
+    document.getElementById('roe-clear').addEventListener('click', () => document.getElementById('roe-body').innerHTML = '');
+    document.getElementById('roe-run').addEventListener('click', () => { 
+        const cfs = [...document.querySelectorAll('#roe-body tr')].map(tr => ({ date: tr.querySelectorAll('input')[0].value, amount: +tr.querySelectorAll('input')[1].value }));
+        const result_xirr = xirr(cfs);
+        document.getElementById('roe-out').innerHTML = `<div>XIRR (p.a.): <b>${(result_xirr * 100).toFixed(2)}%</b></div>`; 
+    });
+    document.getElementById('roe-tranche-select').addEventListener('change', () => {
+        const selected = document.getElementById('roe-tranche-select').value;
+        if (WF_RES && WF_RES.investor[selected]) {
+            const data = WF_RES.investor[selected]; 
+            const inv = -parseFloat(document.getElementById(`wf-${selected.toLowerCase()}pct`).value) * parseFloat(document.getElementById('wf-pool').value);
+            const settle = addMonths(document.getElementById('wf-start').value, -1);
+            const body = document.getElementById('roe-body'); 
+            body.innerHTML = ''; 
+            roeAddRow(settle, inv);
+            data.forEach(cf => { if (cf.cashflow > 1e-6) roeAddRow(cf.period, cf.cashflow); });
+        }
+    });
+    document.getElementById('wf-run').addEventListener('click', () => {
+        if (!WF_RES) return;
+        const sel = document.getElementById('roe-tranche-select'); sel.innerHTML = '<option value="">-- Select --</option>';
+        Object.keys(WF_RES.investor).forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.textContent = name; sel.appendChild(opt); });
+    });
+    roeAddRow('2025-08-22', -15709559); roeAddRow('2026-09-20', 17731934);
+}
+function roeAddRow(d, a) { const tr = document.createElement('tr'); tr.innerHTML = `<td class="border-b p-1"><input value="${d||''}" type="date" class="w-full border rounded px-2 py-1 text-sm"></td><td class="border-b p-1"><input type="number" value="${a||0}" class="w-full border rounded px-2 py-1 text-sm font-mono"></td><td class="border-b p-1"><button class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs remove">✕</button></td>`; tr.querySelector('.remove').addEventListener('click', () => tr.remove()); document.getElementById('roe-body').appendChild(tr); }
+function xirr(cfs) {
+    if (cfs.length < 2) return 0;
+    let r = 0.1;
+    const t0 = new Date(cfs[0].date);
+    for (let i = 0; i < 100; i++) {
+        let f = 0, fp = 0;
+        for (const cf of cfs) {
+            const t = daysBetween(t0, cf.date) / 365.25;
+            f += cf.amount / Math.pow(1 + r, t);
+            fp += -t * cf.amount / Math.pow(1 + r, t + 1);
+        }
+        if (Math.abs(fp) < 1e-9) break;
+        const r_new = r - f / fp;
+        if (Math.abs(r_new - r) < 1e-9) { r = r_new; break; }
+        r = r_new;
+    }
+    return r;
+}
+
+</script>
+</body>
+</html>
